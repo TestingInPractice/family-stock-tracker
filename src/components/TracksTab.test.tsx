@@ -26,11 +26,19 @@ describe('TracksTab', () => {
     promptSpy.mockRestore();
   });
 
-  it('вызывает onOpenTrack при клике на трек', async () => {
+  it('вызывает onOpenTrack при клике на кнопку Открыть', async () => {
     const [track] = await createTestTrack();
     const onOpenTrack = vi.fn();
     render(<TracksTab onOpenTrack={onOpenTrack} />);
-    await userEvent.click(await screen.findByRole('button', { name: new RegExp(track.name) }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Открыть' }));
     expect(onOpenTrack).toHaveBeenCalledWith(track.id);
+  });
+
+  it('вызывает onSelectTrack при выборе трека', async () => {
+    const [track] = await createTestTrack();
+    const onSelectTrack = vi.fn();
+    render(<TracksTab onOpenTrack={() => {}} onSelectTrack={onSelectTrack} />);
+    await userEvent.click(await screen.findByRole('button', { name: new RegExp(track.name) }));
+    expect(onSelectTrack).toHaveBeenCalledWith(track.id);
   });
 });

@@ -28,6 +28,9 @@ export function AddTab({ onChanged }: AddTabProps) {
   const [loaded, setLoaded] = useState(false);
   const nameRefs = useRef<(HTMLInputElement | null)[]>([]);
   const [pendingFocus, setPendingFocus] = useState<number | null>(null);
+  const [status, setStatus] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [showInfo, setShowInfo] = useState(false);
 
   const defaultUnit = units[0]?.name ?? DEFAULT_UNIT;
   const modeOf = (id: string) => modeFromMethod(methods.get(types.find(t => t.id === id)?.trackingMethodId ?? ''));
@@ -135,21 +138,27 @@ export function AddTab({ onChanged }: AddTabProps) {
   };
 
   const submit = async () => {
+    if (saving) return;
+    setStatus(null);
     const items = parseRows(rows);
     if (items.length === 0) return;
-    // onChanged до await: fake-indexeddb использует setImmediate-макрозадачи,
-    // не завершающиеся за userEvent.click (см. SpendModal). addItem — одна
-    // транзакция, ставится в очередь синхронно, поэтому к db.close() в
-    // afterEach незавершённых записей не остаётся.
-    const pending = (async () => {
+    setSaving(true);
+    try {
       for (const item of items) await addItem(item, trackId, '');
-    })();
-    const metaPut = db.meta.put({ key: 'lastPlaceId', value: placeId });
-    const metaPutType = db.meta.put({ key: 'lastTypeId', value: typeId });
-    onChanged();
-    await pending;
-    await Promise.all([metaPut, metaPutType]);
-    setRows([newRow(placeId, typeId)]);
+      await Promise.all([
+        db.meta.put({ key: 'lastPlaceId', value: placeId }),
+        db.meta.put({ key: 'lastTypeId', value: typeId }),
+      ]);
+      const freshNames = [...new Set((await db.items.toArray()).filter(i => i.deletedAt === null).map(i => i.name))];
+      setAllNames(freshNames);
+      setRows([newRow(placeId, typeId)]);
+      await onChanged();
+      setStatus(`Добавлено: ${items.length} ${pluralizePositions(items.length)}.`);
+    } catch (err) {
+      setStatus(`Ошибка: ${err instanceof Error ? err.message : String(err)}`);
+    } finally {
+      setSaving(false);
+    }
   };
 
   if (loaded && (tracks.length === 0 || places.length === 0 || types.length === 0)) {
@@ -199,9 +208,35 @@ export function AddTab({ onChanged }: AddTabProps) {
           onSetExpiryOffset={(idx, months) => updateRow(idx, { expiresAt: toIsoDate(months) })}
         />
       ))}
-      <button type="button" style={actionStyle} disabled={nonEmptyCount === 0} onClick={() => void submit()}>
-        Добавить {nonEmptyCount} {pluralizePositions(nonEmptyCount)}
+      <button type="button" style={actionStyle} disabled={nonEmptyCount === 0 || saving} onClick={() => void submit()}>
+        {saving ? 'Сохраняю…' : `Добавить ${nonEmptyCount} ${pluralizePositions(nonEmptyCount)}`}
       </button>
+      <div style={{ marginTop: 10 }}>
+        <button
+          type="button"
+          aria-expanded={showInfo}
+          onClick={() => setShowInfo(v => !v)}
+          style={{ padding: '6px 10px', borderRadius: 8, border: '1px solid var(--border)', background: 'var(--surface)', cursor: 'pointer', fontSize: 14 }}
+        >
+          ℹ️ Инфо: как добавить лекарство
+        </button>
+        {showInfo && (
+          <div style={{ marginTop: 10, padding: '12px 14px', borderRadius: 10, border: '1px solid var(--border)', background: '#f8fafc', fontSize: 14, lineHeight: 1.5 }}>
+            <p style={{ marginTop: 0, marginBottom: 8, fontWeight: 700 }}>Сценарий: вручную добавить лекарство</p>
+            <ol style={{ margin: 0, paddingLeft: 20 }}>
+              <li>Вверху выберите <b>Трек</b> «Аптека», <b>Место</b> (например, «Домашняя аптечка») и <b>Тип</b> (например, «Лекарства»).</li>
+              <li>В поле <b>«Название позиции»</b> впишите название (например, <i>Омепразол</i>).</li>
+              <li>Укажите <b>количество</b> и <b>единицу</b> (шт/таб/фл). При необходимости задайте мин/макс и срок годности.</li>
+              <li>Нажмите зелёную кнопку <b>«Добавить 1 позицию»</b>.</li>
+              <li>Дождитесь статуса <b>«Добавлено…»</b> — позиция появится в «Треки → Аптека» и на «Дашборде».</li>
+            </ol>
+            <p style={{ marginBottom: 0, marginTop: 8, color: '#475569' }}>
+              Для проверки удобства добавьте вручную позиции из блока «Купить»: Фурацилиновый спирт, Омепразол, Медокалм, Комбилипен.
+            </p>
+          </div>
+        )}
+      </div>
+      {status && <p role="status" style={{ marginTop: 10, fontSize: 14, fontWeight: 600 }}>{status}</p>}
     </section>
   );
 }
