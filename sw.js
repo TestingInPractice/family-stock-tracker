@@ -1,1 +1,18 @@
-if(!self.define){let e,s={};const i=(i,n)=>(i=new URL(i+".js",n).href,s[i]||new Promise(s=>{if("document"in self){const e=document.createElement("script");e.src=i,e.onload=s,document.head.appendChild(e)}else e=i,importScripts(i),s()}).then(()=>{let e=s[i];if(!e)throw new Error(`Module ${i} didn’t register its module`);return e}));self.define=(n,r)=>{const l=e||("document"in self?document.currentScript.src:"")||location.href;if(s[l])return;let o={};const t=e=>i(e,l),c={module:{uri:l},exports:o,require:t};s[l]=Promise.all(n.map(e=>c[e]||t(e))).then(e=>(r(...e),o))}}define(["./workbox-9c191d2f"],function(e){"use strict";self.skipWaiting(),e.clientsClaim(),e.precacheAndRoute([{url:"registerSW.js",revision:"81ea4fba37978966d07317269a41039b"},{url:"index.html",revision:"4dd910fdfd4b6ef7846fc87587fea44b"},{url:"assets/purify.es-DedTAGkB.js",revision:null},{url:"assets/index.es-t_273_q8.js",revision:null},{url:"assets/index-D9A3imyk.js",revision:null},{url:"assets/index-B80z4bFm.css",revision:null},{url:"assets/html2canvas.esm-QH1iLAAe.js",revision:null},{url:"icon-180.png",revision:"a0c6ab06c648985c345f81d2fb816349"},{url:"icon-192.png",revision:"56f8dcb0982733a595ce2608ff4eefed"},{url:"icon-512.png",revision:"e4719c85277fc6509afc094ec55e3544"},{url:"icon-maskable-512.png",revision:"be8d91dd499276cce5d71e86fb43a549"},{url:"manifest.webmanifest",revision:"b6a541835fe8e5746fca442b880ac2af"}],{}),e.cleanupOutdatedCaches(),e.registerRoute(new e.NavigationRoute(e.createHandlerBoundToURL("index.html")))});
+// Local hotfix (sw-clean-v2): this service worker self-destructs.
+self.addEventListener('install', () => {
+  self.skipWaiting();
+});
+
+self.addEventListener('activate', event => {
+  event.waitUntil((async () => {
+    if (self.caches) {
+      const keys = await caches.keys();
+      await Promise.all(keys.map(key => caches.delete(key)));
+    }
+    await self.registration.unregister();
+    const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const client of clients) {
+      await client.navigate(client.url);
+    }
+  })());
+});

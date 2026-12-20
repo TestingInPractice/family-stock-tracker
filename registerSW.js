@@ -1,1 +1,1 @@
-if('serviceWorker' in navigator) {window.addEventListener('load', () => {navigator.serviceWorker.register('/family-stock-tracker/sw.js', { scope: '/family-stock-tracker/' })})}
+// SW registration disabled by local hotfix (sw-clean-v2).
