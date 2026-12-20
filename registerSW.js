@@ -1,1 +1,1 @@
-// SW registration disabled by local hotfix (sw-clean-v2).
+/* disabled: stale SW cleanup rollout v2 */
